@@ -73,4 +73,21 @@ public class User implements UserDetails {
     @Override public boolean isAccountNonLocked() { return true; }
     @Override public boolean isCredentialsNonExpired() { return true; }
     @Override public boolean isEnabled() { return true; }
+
+
+
+    @Column(name = "shop_address")
+    private String shopAddress;
+
+    @Column(name = "gstin")
+    private String gstin;
+
+    @Column(name = "upi_id")
+    private String upiId;
+
+    @Column(name = "invoice_footer")
+    private String invoiceFooter;
+
+    @Column(name = "receipt_format")
+    private String receiptFormat;
 }

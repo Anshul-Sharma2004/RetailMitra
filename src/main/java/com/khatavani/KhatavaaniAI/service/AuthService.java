@@ -24,9 +24,10 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AuthenticationManager authenticationManager;
-    private final EmailService emailService; // <-- YAHAN ADD KIYA HAI, ISSE BUILD ERROR KHATAM HO JAYEGA!
+    private final EmailService emailService;
+    private final DemoSeedService demoSeedService;
 
-    // 1. REGISTER METHOD
+    // 1. REGISTER METHOD (Unchanged)
     public AuthResponse register(RegisterRequest request) {
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new RuntimeException("Email already registered: " + request.getEmail());
@@ -59,7 +60,7 @@ public class AuthService {
                 .build();
     }
 
-    // 2. LOGIN METHOD
+    // 2. LOGIN METHOD (Unchanged)
     public AuthResponse login(LoginRequest request) {
         authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword())
@@ -82,8 +83,32 @@ public class AuthService {
                 .build();
     }
 
-    // 3. SEND OTP FOR FORGOT PASSWORD
+    // 3. 1-CLICK DEMO SHOPKEEPER LOGIN (Auto-Seeds Sharma General Store)
+    public AuthResponse loginDemoUser() {
+        User demoUser = demoSeedService.getOrCreateSeededDemoUser();
+
+        String jwtToken = jwtService.generateToken(
+                demoUser,
+                Map.of(
+                        "role", demoUser.getRole().name(),
+                        "plan", demoUser.getPlan().name(),
+                        "isDemo", true
+                )
+        );
+
+        return AuthResponse.builder()
+                .token(jwtToken)
+                .email(demoUser.getEmail())
+                .shopName(demoUser.getShopName())
+                .role(demoUser.getRole().name())
+                .plan(demoUser.getPlan().name())
+                .build();
+    }
+
+    // 4. SEND OTP FOR FORGOT PASSWORD (Protected against Demo Account tampering)
     public void sendPasswordResetOtp(String email) {
+        validateNotDemoAccount(email);
+
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("Is email ke sath koi shopkeeper account registered nahi hai: " + email));
 
@@ -94,12 +119,14 @@ public class AuthService {
         user.setOtpExpiryTime(java.time.LocalDateTime.now().plusMinutes(10)); // 10 minute valid
         userRepository.save(user);
 
-        // Send Email (Ab emailService mil jayega aur koi error nahi aayegi)
+        // Send Email
         emailService.sendPasswordResetOtp(email, otp);
     }
 
-    // 4. VERIFY OTP & SET NEW PASSWORD
+    // 5. VERIFY OTP & SET NEW PASSWORD (Protected against Demo Account tampering)
     public void resetPassword(String email, String otp, String newPassword) {
+        validateNotDemoAccount(email);
+
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User account nahi mila"));
 
@@ -116,5 +143,12 @@ public class AuthService {
         user.setResetOtp(null); // Clear OTP
         user.setOtpExpiryTime(null);
         userRepository.save(user);
+    }
+
+    // Helper Guard: Demo account ka password koi visitor reset/lock na kar sake
+    private void validateNotDemoAccount(String email) {
+        if (email != null && DemoSeedService.DEMO_EMAIL.equalsIgnoreCase(email.trim())) {
+            throw new RuntimeException("Demo account par password change ya reset allowed nahi hai.");
+        }
     }
 }

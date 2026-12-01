@@ -22,6 +22,11 @@ public class AuthController {
         return new ResponseEntity<>(authService.register(request), HttpStatus.CREATED);
     }
 
+    @PostMapping("/demo-login")
+    public ResponseEntity<AuthResponse> demoLogin() {
+        return ResponseEntity.ok(authService.loginDemoUser());
+    }
+
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@RequestBody LoginRequest request) {
         return ResponseEntity.ok(authService.login(request));
